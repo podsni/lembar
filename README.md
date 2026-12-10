@@ -29,7 +29,7 @@ Lembar adalah aplikasi catatan sementara yang minimalis, real-time, dan dapat di
 | Runtime | Cloudflare Worker |
 | Database | Cloudflare D1 |
 | Build | Vite |
-| Hosting produksi | ChatGPT Sites |
+| Hosting produksi | Vercel (frontend/API proxy) + ChatGPT Sites (API/D1) |
 
 ## Cara kerja
 
@@ -109,8 +109,11 @@ npm start
 | --- | --- |
 | `npm run install:ci` | Memasang dependensi sesuai lockfile dan lingkungan proyek |
 | `npm run dev` | Menjalankan server pengembangan |
+| `npm run dev:vercel` | Menjalankan aplikasi melalui runtime Next.js |
 | `npm run build` | Membuat Worker di `dist/server/index.js` dan aset klien |
+| `npm run build:vercel` | Membuat build Next.js untuk Vercel |
 | `npm start` | Menjalankan hasil build dengan Wrangler dan D1 lokal |
+| `npm run start:vercel` | Menjalankan hasil build Next.js |
 | `npx tsc --noEmit` | Memeriksa tipe TypeScript tanpa menghasilkan file |
 
 ## API
@@ -205,7 +208,21 @@ Migrasi berada di direktori `drizzle/`. Tambahkan migrasi baru untuk perubahan s
 
 ## Deployment
 
-Produksi saat ini berjalan melalui ChatGPT Sites dengan konfigurasi:
+Repository terhubung ke Vercel dan branch `main` digunakan untuk deployment produksi. Vercel menjalankan aplikasi sebagai Next.js dengan perintah:
+
+```bash
+npm run build:vercel
+```
+
+Route Handler `app/api/notes/[[...path]]/route.ts` meneruskan request API dari domain Vercel ke backend Lembar di ChatGPT Sites. Dengan pola ini, URL Vercel tetap memakai endpoint relatif `/api/notes`, sedangkan data dan migrasi tetap dikelola oleh Cloudflare D1 yang sudah aktif.
+
+Origin backend dapat diganti tanpa mengubah kode dengan environment variable opsional:
+
+```bash
+LEMBAR_API_ORIGIN=https://alamat-backend.example.com
+```
+
+Deployment ChatGPT Sites tetap tersedia dengan konfigurasi:
 
 ```json
 {
@@ -214,7 +231,7 @@ Produksi saat ini berjalan melalui ChatGPT Sites dengan konfigurasi:
 }
 ```
 
-Build produksi membuat Worker ES module di `dist/server/index.js`. Proses publikasi Sites menerapkan migrasi D1 yang belum dijalankan sebelum mengunggah Worker.
+Build Sites membuat Worker ES module di `dist/server/index.js`. Proses publikasi Sites menerapkan migrasi D1 yang belum dijalankan sebelum mengunggah Worker. Dengan demikian, kedua target hosting dapat dibangun dari repository yang sama tanpa mengubah perintah build masing-masing.
 
 ## Pengembangan lanjutan
 
